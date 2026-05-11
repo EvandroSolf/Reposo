@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestão de Relatórios Mensais</title>
+    <style>
+        :root {
+            --blue-dark: #1e3a8a;
+            --blue-medium: #3b82f6;
+            --blue-light: #eff6ff;
+            --white: #ffffff;
+            --gray: #64748b;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--blue-light);
+            color: #333;
+            margin: 0;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: auto;
+            background: var(--white);
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+
+        h1 { color: var(--blue-dark); text-align: center; border-bottom: 2px solid var(--blue-medium); padding-bottom: 10px; }
+
+        .form-group { margin-bottom: 15px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        
+        .full-width { grid-column: span 2; }
+
+        label { display: block; font-weight: bold; margin-bottom: 5px; color: var(--blue-dark); }
+
+        input, select, textarea {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            box-sizing: border-box;
+        }
+
+        button {
+            background-color: var(--blue-medium);
+            color: white;
+            padding: 12px 20px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: 0.3s;
+            width: 100%;
+        }
+
+        button:hover { background-color: var(--blue-dark); }
+
+        .tabs { display: flex; gap: 10px; margin: 20px 0; }
+        .tab-btn { background: #e2e8f0; color: var(--gray); cursor: pointer; padding: 10px; border-radius: 5px; border: none; flex: 1; }
+        .tab-btn.active { background: var(--blue-dark); color: white; }
+
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        th { background-color: var(--blue-dark); color: white; padding: 12px; text-align: left; }
+        td { padding: 10px; border-bottom: 1px solid #eee; }
+        tr:hover { background-color: #f8fafc; }
+
+        .status-badge { padding: 4px 8px; border-radius: 4px; font-size: 0.85em; color: white; }
+        .status-sim { background-color: #22c55e; }
+        .status-nao { background-color: #ef4444; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>📊 Relatório de Atividades</h1>
+
+    <div class="form-group">
+        <div>
+            <label>Mês de Referência:</label>
+            <input type="month" id="mesRef">
+        </div>
+        <div>
+            <label>Nome do Integrante:</label>
+            <input type="text" id="nome" placeholder="Ex: João Silva">
+        </div>
+        <div>
+            <label>Horas Realizadas:</label>
+            <input type="number" id="horas" placeholder="0">
+        </div>
+        <div>
+            <label>Quantidade de Cursos:</label>
+            <input type="number" id="cursos" placeholder="0">
+        </div>
+        <div class="full-width">
+            <label>Observações:</label>
+            <textarea id="obs" rows="2"></textarea>
+        </div>
+        <div class="full-width">
+            <button onclick="salvarDados()">Gravar Relatório</button>
+        </div>
+    </div>
+
+    <div class="tabs">
+        <button class="tab-btn active" onclick="mudarAba('geral')">Visão Mensal</button>
+        <button class="tab-btn" onclick="mudarAba('individual')">Busca Individual</button>
+    </div>
+
+    <div id="secao-geral">
+        <table id="tabelaGeral">
+            <thead>
+                <tr>
+                    <th>Mês</th>
+                    <th>Nome</th>
+                    <th>Horas</th>
+                    <th>Cursos</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody id="corpoTabelaGeral"></tbody>
+        </table>
+    </div>
+
+    <div id="secao-individual" style="display:none;">
+        <input type="text" id="buscaNome" placeholder="Digite o nome para filtrar..." onkeyup="filtrarIndividual()">
+        <table id="tabelaIndividual">
+            <thead>
+                <tr>
+                    <th>Mês</th>
+                    <th>Horas</th>
+                    <th>Cursos</th>
+                    <th>Observação</th>
+                </tr>
+            </thead>
+            <tbody id="corpoTabelaIndividual"></tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    let registros = JSON.parse(localStorage.getItem('relatorios')) || [];
+
+    function salvarDados() {
+        const novo = {
+            mes: document.getElementById('mesRef').value,
+            nome: document.getElementById('nome').value,
+            horas: document.getElementById('horas').value || 0,
+            cursos: document.getElementById('cursos').value || 0,
+            obs: document.getElementById('obs').value,
+            relatou: document.getElementById('horas').value > 0
+        };
+
+        if(!novo.mes || !novo.nome) {
+            alert("Por favor, preencha o mês e o nome.");
+            return;
+        }
+
+        registros.push(novo);
+        localStorage.setItem('relatorios', JSON.stringify(registros));
+        
+        // Limpar campos
+        document.getElementById('nome').value = '';
+        document.getElementById('horas').value = '';
+        document.getElementById('cursos').value = '';
+        document.getElementById('obs').value = '';
+        
+        atualizarTabelas();
+        alert("Dados salvos com sucesso!");
+    }
+
+    function atualizarTabelas() {
+        const corpoGeral = document.getElementById('corpoTabelaGeral');
+        corpoGeral.innerHTML = '';
+
+        registros.forEach(r => {
+            const row = `<tr>
+                <td>${r.mes}</td>
+                <td>${r.nome}</td>
+                <td>${r.horas}h</td>
+                <td>${r.cursos}</td>
+                <td><span class="status-badge ${r.relatou ? 'status-sim' : 'status-nao'}">${r.relatou ? 'Relatou' : 'Pendente'}</span></td>
+            </tr>`;
+            corpoGeral.innerHTML += row;
+        });
+    }
+
+    function mudarAba(aba) {
+        document.getElementById('secao-geral').style.display = aba === 'geral' ? 'block' : 'none';
+        document.getElementById('secao-individual').style.display = aba === 'individual' ? 'block' : 'none';
+        
+        document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+        event.currentTarget.classList.add('active');
+    }
+
+    function filtrarIndividual() {
+        const termo = document.getElementById('buscaNome').value.toLowerCase();
+        const corpoInd = document.getElementById('corpoTabelaIndividual');
+        corpoInd.innerHTML = '';
+
+        const filtrados = registros.filter(r => r.nome.toLowerCase().includes(termo));
+        
+        filtrados.forEach(r => {
+            const row = `<tr>
+                <td>${r.mes}</td>
+                <td>${r.horas}h</td>
+                <td>${r.cursos}</td>
+                <td>${r.obs}</td>
+            </tr>`;
+            corpoInd.innerHTML += row;
+        });
+    }
+
+    // Carregar dados ao iniciar
+    atualizarTabelas();
+</script>
+
+</body>
+</html>
